@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Truco Pro - Progressão 3, 6, 9, 12</title>
+    <style>
+        :root {
+            --cor-nos: #2ecc71;
+            --cor-eles: #3498db;
+            --accent: #f1c40f;
+            --danger: #e74c3c;
+            --gold: #ffd700;
+        }
+
+        body { 
+            background: #1a1a1a;
+            font-family: 'Segoe UI', sans-serif;
+            display: flex; justify-content: center; align-items: center;
+            height: 100vh; margin: 0; color: white; overflow: hidden;
+        }
+
+        #painel-controle {
+            width: 160px; padding: 15px; background: rgba(255,255,255,0.05);
+            border-radius: 15px; margin-right: 20px; text-align: center;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .score { font-size: 40px; font-weight: 900; margin-bottom: 5px; }
+
+        #contador-rodadas {
+            display: flex; justify-content: center; gap: 8px; margin: 10px 0;
+        }
+        .queda-dot {
+            width: 14px; height: 14px; border-radius: 50%;
+            background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.3);
+            transition: all 0.3s;
+        }
+        .queda-nos { background: var(--cor-nos); box-shadow: 0 0 10px var(--cor-nos); border: none; }
+        .queda-eles { background: var(--cor-eles); box-shadow: 0 0 10px var(--cor-eles); border: none; }
+
+        #mesa {
+            width: 800px; height: 500px; background: #145a32;
+            position: relative; border-radius: 200px; border: 15px solid #0e351d;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            display: flex; align-items: center; justify-content: center;
+        }
+
+        #vira-container {
+            position: absolute; top: 40px; right: 100px;
+            display: flex; flex-direction: column; align-items: center; gap: 5px; z-index: 10;
+        }
+
+        #vira-slot { position: relative; width: 50px; height: 75px; }
+
+        .baralho-decor {
+            position: absolute; top: 3px; left: 3px; width: 100%; height: 100%;
+            background: #2c3e50; border-radius: 5px; border: 1px solid #111; z-index: 1;
+        }
+
+        .jogador { position: absolute; display: flex; flex-direction: column; align-items: center; }
+        .cartas { display: flex; gap: 5px; }
+
+        .norte { top: 20px; transform: rotate(180deg); }
+        .sul { bottom: 20px; }
+        .leste { right: 20px; transform: rotate(-90deg); }
+        .oeste { left: 20px; transform: rotate(90deg); }
+
+        .nome-j { font-size: 10px; font-weight: bold; background: rgba(0,0,0,0.7); padding: 3px 8px; border-radius: 5px; margin: 5px; }
+
+        .carta {
+            width: 50px; height: 75px; background: white; color: black;
+            border-radius: 5px; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; font-weight: bold; 
+            font-size: 16px; border: 1px solid #999;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+            position: relative; z-index: 2;
+        }
+
+        .manilha { border: 3px solid var(--gold) !important; box-shadow: 0 0 15px var(--gold); }
+        .manilha::after { content: "⭐"; position: absolute; top: -5px; right: -5px; font-size: 12px; }
+
+        .sul .carta:hover { transform: translateY(-10px); cursor: pointer; border-color: var(--accent); }
+        .verso { background: #2c3e50; border: 1px solid #1a252f; }
+
+        #centro-mesa {
+            width: 250px; height: 150px; background: rgba(0,0,0,0.05);
+            border-radius: 50%; display: flex; justify-content: center; align-items: center; gap: 10px;
+            position: relative;
+        }
+
+        #aviso-rodada {
+            position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+            z-index: 50; font-weight: 900; font-size: 24px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5);
+            pointer-events: none; display: none; white-space: nowrap;
+        }
+
+        #modal-decisao {
+            position: absolute; z-index: 100; background: rgba(0,0,0,0.95);
+            padding: 20px; border-radius: 15px; border: 2px solid var(--accent);
+            display: none; flex-direction: column; align-items: center;
+        }
+
+        .controles-acoes {
+            position: absolute; bottom: 20px; right: 20px;
+            display: flex; flex-direction: column; gap: 10px;
+        }
+
+        #btn-truco, #btn-correr {
+            padding: 12px 25px; border: none; border-radius: 8px; 
+            color: white; font-weight: bold; cursor: pointer; display: none;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.3); transition: 0.2s;
+        }
+
+        #btn-truco { background: var(--danger); }
+        #btn-correr { background: #555; font-size: 12px; }
+        #btn-correr:hover { background: #777; }
+    </style>
+</head>
+<body>
+
+    <div id="painel-controle">
+        <div style="color:var(--cor-nos)">NÓS: <span id="p-nos" class="score">0</span></div>
+        <div style="color:var(--cor-eles)">ELES: <span id="p-eles" class="score">0</span></div>
+        
+        <div id="contador-rodadas">
+            <div id="queda-0" class="queda-dot"></div>
+            <div id="queda-1" class="queda-dot"></div>
+            <div id="queda-2" class="queda-dot"></div>
+        </div>
+
+        <hr style="opacity:0.2">
+        <div style="font-size:12px">VALE: <span id="valor-atual" style="color:var(--accent)">1</span></div>
+    </div>
+
+    <div id="mesa">
+        <div id="modal-decisao">
+            <h3 id="titulo-modal">TRUCO!</h3>
+            <div style="display:flex; gap:10px;">
+                <button onclick="decisaoHumana(true)" style="background:var(--cor-nos); border:none; padding:8px 15px; border-radius:5px; cursor:pointer; color:white;">ACEITAR</button>
+                <button onclick="decisaoHumana(false)" style="background:var(--danger); border:none; padding:8px 15px; border-radius:5px; color:white; cursor:pointer;">CORRER</button>
+            </div>
+        </div>
+
+        <div id="vira-container">
+            <span style="font-size: 10px; font-weight: bold; color: rgba(255,255,255,0.6);">VIRA</span>
+            <div id="vira-slot"><div class="baralho-decor"></div></div>
+        </div>
+
+        <div class="jogador norte" id="j2"><div class="cartas"></div><span class="nome-j" style="color:var(--cor-nos)">PARCEIRO</span></div>
+        <div class="jogador oeste" id="j1"><div class="cartas"></div><span class="nome-j" style="color:var(--cor-eles)">OPONENTE 1</span></div>
+        <div class="jogador leste" id="j3"><div class="cartas"></div><span class="nome-j" style="color:var(--cor-eles)">OPONENTE 2</span></div>
+        <div class="jogador sul" id="j0"><span class="nome-j" style="color:var(--cor-nos)">VOCÊ</span><div class="cartas"></div></div>
+
+        <div id="centro-mesa">
+            <div id="aviso-rodada"></div>
+        </div>
+    </div>
+
+    <div class="controles-acoes">
+        <button id="btn-correr" onclick="fugirMao()">CORRER (DESISTIR)</button>
+        <button id="btn-truco" onclick="pedirTruco()">TRUCO!</button>
+    </div>
+
+    <button id="btn-start" onclick="this.style.display='none'; iniciarPartida();" style="position:absolute; padding:15px 40px; cursor:pointer; font-weight:bold; background:var(--cor-nos); border:none; border-radius:10px; color:white;">COMEÇAR JOGO</button>
+
+    <script>
+        const naipes = ['♦', '♠', '♥', '♣'];
+        const ordemTruco = ['4', '5', '6', '7', 'Q', 'J', 'K', 'A', '2', '3'];
+        let maos = [[], [], [], []], jogadasMesa = [], turnoAtual = 0, manilhaValor = "";
+        let placarGeral = { nos: 0, eles: 0 }, quedasNaMao = { nos: 0, eles: 0, total: 0 };
+        let valorMao = 1, quemPodeAumentar = "todos";
+
+        function iniciarPartida() {
+            document.getElementById('centro-mesa').innerHTML = '<div id="aviso-rodada"></div>';
+            document.getElementById('btn-correr').style.display = 'none';
+            document.getElementById('btn-truco').style.display = 'none';
+            
+            quedasNaMao = { nos: 0, eles: 0, total: 0 };
+            for (let i = 0; i < 3; i++) document.getElementById(`queda-${i}`).className = 'queda-dot';
+            
+            valorMao = 1;
+            quemPodeAumentar = "todos";
+            document.getElementById('valor-atual').innerText = 1;
+            document.getElementById('btn-truco').innerText = "TRUCO!";
+            
+            let baralho = [];
+            for (let n of naipes) for (let v of ordemTruco) baralho.push({ v, n, cor: (n==='♦'||n==='♥')?'#e74c3c':'#333' });
+            baralho.sort(() => Math.random() - 0.5);
+
+            const vira = baralho.pop();
+            manilhaValor = ordemTruco[(ordemTruco.indexOf(vira.v) + 1) % 10];
+            const viraSlot = document.getElementById('vira-slot');
+            viraSlot.querySelectorAll('.carta').forEach(c => c.remove());
+            viraSlot.appendChild(criarCardUI(vira, true));
+
+            for (let i = 0; i < 4; i++) {
+                maos[i] = [baralho.pop(), baralho.pop(), baralho.pop()];
+                renderMao(i);
+            }
+            turnoAtual = 0; proximoPasso();
+        }
+
+        function criarCardUI(c, visivel) {
+            const div = document.createElement('div');
+            div.className = 'carta';
+            if (visivel) {
+                div.style.color = c.cor;
+                div.innerHTML = `<span>${c.v}</span><span>${c.n}</span>`;
+                if (c.v === manilhaValor) div.classList.add('manilha');
+            } else { div.classList.add('verso'); }
+            return div;
+        }
+
+        function renderMao(j) {
+            const cont = document.querySelector(`#j${j} .cartas`);
+            cont.innerHTML = '';
+            maos[j].forEach((c, idx) => {
+                if (!c) return;
+                const el = criarCardUI(c, j === 0);
+                if(j === 0) el.onclick = () => jogar(0, idx);
+                cont.appendChild(el);
+            });
+        }
+
+        async function jogar(j, idx) {
+            document.getElementById('btn-truco').style.display = 'none';
+            document.getElementById('btn-correr').style.display = 'none';
+
+            const c = maos[j][idx]; maos[j][idx] = null;
+            let p = ordemTruco.indexOf(c.v) + (c.v === manilhaValor ? 100 : 0);
+            if(c.v === manilhaValor) p += naipes.indexOf(c.n); 
+
+            jogadasMesa.push({ j, p, c });
+            const div = criarCardUI(c, true);
+            div.style.transform = `rotate(${Math.random() * 20 - 10}deg)`;
+            document.getElementById('centro-mesa').appendChild(div);
+            
+            renderMao(j);
+            turnoAtual = (turnoAtual + 1) % 4;
+            if (jogadasMesa.length < 4) proximoPasso(); else resolver();
+        }
+
+        async function proximoPasso() {
+            if (turnoAtual === 0) {
+                document.getElementById('btn-correr').style.display = 'block';
+                if ((quemPodeAumentar === "todos" || quemPodeAumentar === "nos") && valorMao < 12) {
+                    document.getElementById('btn-truco').style.display = 'block';
+                }
+            } else {
+                await new Promise(r => setTimeout(r, 800));
+                if ((quemPodeAumentar === "todos" || quemPodeAumentar === "eles") && valorMao < 12 && Math.random() > 0.98) {
+                    iaPedeAumento();
+                } else {
+                    let idx = maos[turnoAtual].findIndex(c => c !== null);
+                    if(idx !== -1) jogar(turnoAtual, idx);
+                }
+            }
+        }
+
+        function fugirMao() {
+            if(confirm("Deseja realmente correr desta mão? Eles ganharão os pontos atuais.")) {
+                finalizarMao('eles', valorMao);
+            }
+        }
+
+        function getProximoValor(atual) {
+            return atual === 1 ? 3 : (atual >= 12 ? 12 : atual + 3);
+        }
+
+        function pedirTruco() {
+            let nV = getProximoValor(valorMao);
+            document.getElementById('btn-truco').style.display = 'none';
+            document.getElementById('btn-correr').style.display = 'none';
+            setTimeout(() => {
+                if(Math.random() > 0.4) {
+                    valorMao = nV; quemPodeAumentar = "eles";
+                    document.getElementById('valor-atual').innerText = valorMao;
+                    document.getElementById('btn-truco').innerText = `PEDIR ${getProximoValor(valorMao)}`;
+                    alert(`ELES ACEITARAM O ${valorMao}!`);
+                    proximoPasso();
+                } else { alert("ELES CORRERAM!"); finalizarMao('nos', valorMao); }
+            }, 600);
+        }
+
+        function iaPedeAumento() {
+            let nV = getProximoValor(valorMao);
+            document.getElementById('titulo-modal').innerText = nV === 3 ? "TRUCO!" : `PEDIU ${nV}!`;
+            document.getElementById('modal-decisao').style.display = 'flex';
+        }
+
+        function decisaoHumana(aceitou) {
+            document.getElementById('modal-decisao').style.display = 'none';
+            if(aceitou) {
+                valorMao = getProximoValor(valorMao); quemPodeAumentar = "nos";
+                document.getElementById('valor-atual').innerText = valorMao;
+                document.getElementById('btn-truco').innerText = `PEDIR ${getProximoValor(valorMao)}`;
+                let idx = maos[turnoAtual].findIndex(c => c !== null);
+                if(idx !== -1) jogar(turnoAtual, idx);
+            } else { finalizarMao('eles', valorMao); }
+        }
+
+        async function resolver() {
+            let melhorJogada = jogadasMesa.reduce((a, b) => b.p > a.p ? b : a);
+            let v = melhorJogada.j;
+            let vencedorRodada = (v === 0 || v === 2) ? 'nos' : 'eles';
+            
+            const aviso = document.getElementById('aviso-rodada');
+            aviso.innerText = vencedorRodada === 'nos' ? "NÓS LEVAMOS!" : "ELES LEVARAM!";
+            aviso.style.color = vencedorRodada === 'nos' ? 'var(--cor-nos)' : 'var(--cor-eles)';
+            aviso.style.display = 'block';
+
+            let dot = document.getElementById(`queda-${quedasNaMao.total}`);
+            if (vencedorRodada === 'nos') { quedasNaMao.nos++; dot.classList.add('queda-nos'); } 
+            else { quedasNaMao.eles++; dot.classList.add('queda-eles'); }
+            
+            quedasNaMao.total++;
+            turnoAtual = v;
+            
+            await new Promise(r => setTimeout(r, 1800));
+            aviso.style.display = 'none';
+            document.getElementById('centro-mesa').innerHTML = '<div id="aviso-rodada"></div>'; 
+            jogadasMesa = [];
+            
+            if (quedasNaMao.nos === 2 || quedasNaMao.eles === 2) {
+                finalizarMao(quedasNaMao.nos === 2 ? 'nos' : 'eles', valorMao);
+            } else { proximoPasso(); }
+        }
+
+        function finalizarMao(vencedor, pontos) {
+            placarGeral[vencedor] += pontos;
+            document.getElementById('p-nos').innerText = placarGeral.nos;
+            document.getElementById('p-eles').innerText = placarGeral.eles;
+            
+            if (placarGeral.nos >= 12 || placarGeral.eles >= 12) {
+                alert(vencedor === 'nos' ? "VOCÊS VENCERAM A PARTIDA!" : "ELES VENCERAM A PARTIDA!");
+                location.reload();
+            } else { setTimeout(iniciarPartida, 1000); }
+        }
+    </script>
+</body>
+</html>
